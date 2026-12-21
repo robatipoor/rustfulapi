@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 # By default the Rust test harness hides output from test execution to keep
 # results readable. The nocapture flag disables that behavior.
 ./scripts/init_db.sh

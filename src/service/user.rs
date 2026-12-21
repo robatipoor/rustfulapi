@@ -1,13 +1,12 @@
-use sea_orm::ActiveModelTrait;
-use sea_orm::DatabaseTransaction;
-use sea_orm::Set;
-use sea_orm::TransactionTrait;
+use chrono::Utc;
+use sea_orm::{ActiveModelTrait, DatabaseTransaction, Set, TransactionTrait};
 use tracing::info;
 use uuid::Uuid;
 
 use crate::constant::CHECK_EMAIL_MESSAGE;
 use crate::constant::CODE_LEN;
 use crate::constant::EXPIRE_FORGET_PASS_CODE_SECS;
+use crate::constant::EXPIRE_INVITATION_CODE_SECS;
 use crate::constant::EXPIRE_TWO_FACTOR_CODE_SECS;
 use crate::dto::*;
 use crate::entity;
@@ -24,7 +23,10 @@ use crate::service::redis::SessionKey;
 use crate::util;
 
 pub async fn register(state: AppState, req: RegisterRequest) -> AppResult<Uuid> {
-  info!("Register a new user request: {req:?}.");
+  info!(
+    "Register a new user with username: {}, email: {}.",
+    req.username, req.email
+  );
   let tx = state.db.begin().await?;
   check_unique_username_or_email(&tx, &req.username, &req.email).await?;
   let user_id = crate::repo::user::save(&tx, req.username, req.password, req.email).await?;
@@ -51,8 +53,13 @@ pub async fn active(state: &AppState, req: ActiveRequest) -> AppResult {
     crate::repo::message::find_by_user_and_kind(&tx, req.user_id, MessageKind::ActiveCode)
       .await?
       .to_result()?;
+  let expired_at =
+    message.create_at + chrono::Duration::seconds(EXPIRE_INVITATION_CODE_SECS.as_secs() as i64);
+  if Utc::now() > expired_at {
+    return Err(invalid_input_error("code", "Code is expired."));
+  }
   if message.content != req.code {
-    return Err(invalid_input_error("code", "Code is Invalid"));
+    return Err(invalid_input_error("code", "Code is invalid."));
   }
   crate::repo::user::active(&tx, user).await?;
   tx.commit().await?;
@@ -60,14 +67,14 @@ pub async fn active(state: &AppState, req: ActiveRequest) -> AppResult {
 }
 
 pub async fn login(state: &AppState, req: LoginRequest) -> AppResult<LoginResponse> {
-  info!("User login request :{req:?}.");
+  info!("User login request for email: {}.", req.email);
   let user = crate::repo::user::find_by_email_and_status(&state.db, &req.email, true)
     .await?
     .to_result()?;
-  util::password::verify(req.password.clone(), user.password.clone()).await?;
+  util::password::verify(req.password, user.password.clone()).await?;
   if user.is_2fa {
     let key = LoginKey { user_id: user.id };
-    let ttl = service::redis::get_tll(&state.redis, &key).await?;
+    let ttl = service::redis::get_ttl(&state.redis, &key).await?;
     if ttl > 0 {
       return Ok(LoginResponse::Code {
         expire_in: ttl as u64,
@@ -95,19 +102,34 @@ pub async fn login(state: &AppState, req: LoginRequest) -> AppResult<LoginRespon
 }
 
 pub async fn login2fa(state: &AppState, req: Login2faRequest) -> AppResult<TokenResponse> {
-  info!("User two factor login request: {req:?}");
+  info!(
+    "User two factor login request for user_id: {}.",
+    req.user_id
+  );
+  let user = crate::repo::user::find_by_id(&*state.db, req.user_id)
+    .await?
+    .to_result()?;
+  if !user.is_active {
+    return Err(crate::error::AppError::UserNotActiveError(
+      "User account is not active.".to_string(),
+    ));
+  }
+  if !user.is_2fa {
+    return Err(invalid_input_error(
+      "code",
+      "Two-factor authentication is not enabled.",
+    ));
+  }
   let key = LoginKey {
     user_id: req.user_id,
   };
   let code = service::redis::get(&state.redis, &key).await?;
-  if code != Some(req.code) {
+  if code.as_deref() != Some(req.code.as_str()) {
     return Err(invalid_input_error("code", "Code is invalid."));
   }
-  let user = crate::repo::user::find_by_id(&*state.db, req.user_id)
-    .await?
-    .to_result()?;
+  service::redis::del(&state.redis, &key).await?;
   let session_id = service::session::set(&state.redis, user.id).await?;
-  service::token::generate_tokens(req.user_id, user.role, session_id)
+  service::token::generate_tokens(user.id, user.role, session_id)
 }
 
 pub async fn logout(state: &AppState, user_id: Uuid) -> AppResult {
@@ -121,12 +143,12 @@ pub async fn forget_password(
   state: &AppState,
   req: ForgetPasswordQueryParam,
 ) -> AppResult<ForgetPasswordResponse> {
-  info!("Forget password request: {req:?}");
+  info!("Forget password request for email: {}.", req.email);
   let user = repo::user::find_by_email_and_status(&state.db, &req.email, true)
     .await?
     .to_result()?;
   let key = ForgetPasswordKey { user_id: user.id };
-  let ttl = service::redis::get_tll(&state.redis, &key).await?;
+  let ttl = service::redis::get_ttl(&state.redis, &key).await?;
   if ttl > 0 {
     return Ok(ForgetPasswordResponse {
       expire_in: ttl as u64,
@@ -150,20 +172,28 @@ pub async fn forget_password(
 }
 
 pub async fn reset_password(state: &AppState, req: SetPasswordRequest) -> AppResult {
-  info!("Reset password user: {}", req.user_id);
-  let code = service::redis::get(
+  info!("Reset password for user_id: {}.", req.user_id);
+  let key = ForgetPasswordKey {
+    user_id: req.user_id,
+  };
+  let code = service::redis::get(&state.redis, &key).await?;
+  if code.as_deref() != Some(req.code.as_str()) {
+    return Err(invalid_input_error("code", "Code is invalid."));
+  }
+  repo::user::find_by_id(&*state.db, req.user_id)
+    .await?
+    .to_result()?;
+  let password = util::password::hash(req.new_password).await?;
+  repo::user::update_password(&state.db, req.user_id, password).await?;
+  service::redis::del(&state.redis, &key).await?;
+  // Revoke existing sessions after a password reset.
+  service::redis::del(
     &state.redis,
-    &ForgetPasswordKey {
+    &SessionKey {
       user_id: req.user_id,
     },
   )
   .await?;
-  if code != Some(req.code) {
-    return Err(invalid_input_error("code", "Code is invalid"));
-  }
-  let password =
-    tokio::task::spawn_blocking(move || crate::util::hash::argon_hash(req.new_password)).await??;
-  repo::user::update_password(&state.db, req.user_id, password).await?;
   Ok(())
 }
 
@@ -180,10 +210,10 @@ pub async fn update_profile(
   user_id: Uuid,
   req: UpdateProfileRequest,
 ) -> AppResult {
-  info!("Update user profile with id: {user_id} request: {req:?}");
+  info!("Update user profile with id: {user_id}");
   let tx = state.db.begin().await?;
-  if let Some(username) = req.username.as_ref() {
-    repo::user::check_unique_by_username(&tx, username).await?;
+  if let Some(username) = req.username.as_deref() {
+    repo::user::check_unique_by_username_except(&tx, username, user_id).await?;
   }
   let mut user: entity::user::ActiveModel = repo::user::find_by_id(&tx, user_id)
     .await?
@@ -195,11 +225,17 @@ pub async fn update_profile(
   if let Some(username) = req.username {
     user.username = Set(username);
   }
+  let password_changed = req.password.is_some();
   if let Some(password) = req.password {
-    user.password = Set(password);
+    user.password = Set(util::password::hash(password).await?);
   }
+  user.update_at = Set(Utc::now());
   user.update(&tx).await?;
   tx.commit().await?;
+  if password_changed {
+    // Revoke existing sessions after a password change.
+    service::redis::del(&state.redis, &SessionKey { user_id }).await?;
+  }
   Ok(())
 }
 

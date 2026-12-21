@@ -1,3 +1,6 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-docker volume rm "$(docker volume ls -q)"
+SCRIPT_DIR=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )
+
+docker compose -f "$SCRIPT_DIR/docker-compose.yml" --env-file "$SCRIPT_DIR/.env" down -v --remove-orphans

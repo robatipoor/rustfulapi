@@ -9,8 +9,7 @@ pub fn get_env_source(prefix: &str) -> config::Environment {
 }
 
 pub fn get_profile() -> Result<Profile, String> {
-  std::env::var("APP_PROFILE")
-    .map(|env| Profile::from_str(&env))
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())
+  let value = std::env::var("APP_PROFILE")
+    .map_err(|_| "APP_PROFILE environment variable is not set".to_string())?;
+  Profile::from_str(&value).map_err(|_| format!("Invalid APP_PROFILE value: {value}"))
 }

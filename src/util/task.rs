@@ -8,27 +8,59 @@ pub type Task = (IsFailFast, futures::future::BoxFuture<'static, AppResult>);
 
 pub async fn join_all(tasks: Vec<Task>) -> AppResult {
   let (sender, mut receiver) = tokio::sync::mpsc::channel::<AppError>(1);
+  let mut handles = Vec::with_capacity(tasks.len());
   for (is_fail_fast, task) in tasks {
-    let sender = if is_fail_fast {
-      Some(sender.clone())
-    } else {
-      None
-    };
-    tokio::spawn(async {
-      if let Err(e) = task.await {
+    let sender = is_fail_fast.then(|| sender.clone());
+    handles.push(tokio::spawn(async move {
+      if let Err(err) = task.await {
         if let Some(sender) = sender {
-          sender
-            .send(e)
-            .await
-            .unwrap_or_else(|_| unreachable!("This channel never closed."));
+          if let Err(send_err) = sender.send(err).await {
+            error!("Could not report the task failure: {send_err}.");
+          }
         } else {
-          error!("A task failed: {e}.");
+          error!("A non-fatal task failed: {err}.");
         }
       }
-    });
+    }));
   }
-  match receiver.recv().await {
+  drop(sender);
+  let result = match receiver.recv().await {
     Some(err) => Err(err),
-    None => unreachable!("This channel never closed."),
+    None => Ok(()),
+  };
+  if result.is_err() {
+    for handle in handles {
+      handle.abort();
+    }
+  }
+  result
+}
+
+#[cfg(test)]
+mod tests {
+  use futures::FutureExt;
+
+  use super::*;
+
+  #[tokio::test]
+  async fn test_join_all_returns_ok_when_all_tasks_succeed() {
+    let tasks: Vec<Task> = vec![
+      (true, async { Ok(()) }.boxed()),
+      (false, async { Ok(()) }.boxed()),
+    ];
+    join_all(tasks).await.unwrap();
+  }
+
+  #[tokio::test]
+  async fn test_join_all_returns_first_fail_fast_error() {
+    let tasks: Vec<Task> = vec![
+      (
+        true,
+        async { Err(AppError::BadRequestError("task failed".to_string())) }.boxed(),
+      ),
+      (true, async { Ok(()) }.boxed()),
+    ];
+    let err = join_all(tasks).await.unwrap_err();
+    assert!(matches!(err, AppError::BadRequestError(_)));
   }
 }

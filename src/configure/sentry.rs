@@ -9,9 +9,6 @@ pub struct SentryConfig {
 pub fn init(config: &SentryConfig) -> ClientInitGuard {
   sentry::init((
     config.key.clone(),
-    sentry::ClientOptions {
-      release: sentry::release_name!(),
-      ..Default::default()
-    },
+    sentry::ClientOptions::new().maybe_release(sentry::release_name!()),
   ))
 }

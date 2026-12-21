@@ -1,10 +1,10 @@
 use crate::assert_ok;
 use crate::context::seeder::SeedDbTestContext;
 use crate::unwrap;
-use fake::{Fake, Faker};
 use rustfulapi::{
   dto::{LoginRequest, UpdateProfileRequest},
   entity::role::RoleUser,
+  util,
 };
 use test_context::test_context;
 
@@ -38,7 +38,7 @@ pub async fn test_update_profile_user(ctx: &mut SeedDbTestContext) {
   assert!(status.is_success(), "status: {status}");
   assert!(!resp.username.is_empty());
   let req = UpdateProfileRequest {
-    username: Some(Faker.fake()),
+    username: Some(format!("user_{}", util::random::generate_random_string(8))),
     ..Default::default()
   };
   let (status, resp) = ctx

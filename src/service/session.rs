@@ -12,17 +12,16 @@ pub async fn check(redis: &RedisClient, claims: &UserClaims) -> AppResult<Uuid> 
   };
   let session_id = crate::service::redis::get(redis, &session_key)
     .await?
-    .ok_or_else(|| {
-      AppError::NotFoundError(crate::error::Resource {
-        details: vec![("session_key".to_string(), claims.sid.to_string())],
-        resource_type: crate::error::ResourceType::Session,
-      })
-    })?;
+    .ok_or_else(|| AppError::InvalidSessionError("Session is missing or expired.".to_string()))?;
   if claims.sid != session_id {
-    info!("Session id invalid so deleting it: {session_key:?}.");
+    // A stale token was replayed. Revoke the session to prevent further use.
+    info!(
+      "Session id mismatch; revoking session for user: {}.",
+      claims.uid
+    );
     crate::service::redis::del(redis, &session_key).await?;
     return Err(AppError::InvalidSessionError(
-      "Session is Invalid".to_string(),
+      "Session is invalid.".to_string(),
     ));
   }
   Ok(claims.uid)

@@ -72,7 +72,10 @@ impl FromRequestParts<AppState> for UserClaims {
   ) -> Result<Self, Self::Rejection> {
     let TypedHeader(Authorization(bearer)) = parts
       .extract::<TypedHeader<Authorization<Bearer>>>()
-      .await?;
+      .await
+      .map_err(|_| {
+        AppError::UnauthorizedError("Missing or invalid authorization header.".to_string())
+      })?;
     let user_claims = UserClaims::decode(bearer.token(), &ACCESS_TOKEN_DECODE_KEY)?.claims;
     service::session::check(&state.redis, &user_claims).await?;
     Ok(user_claims)

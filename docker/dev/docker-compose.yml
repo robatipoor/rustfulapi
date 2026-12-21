@@ -43,7 +43,7 @@ services:
       - server-side
     restart: always
     ports:
-      - "${DEV_APP__EMAIL__PORT}:${DEV_APP__EMAIL__PORT}"
+      - "${DEV_APP__EMAIL__PORT}:1025"
       - "8025:8025"
   pgadmin:
     image: dpage/pgadmin4
@@ -64,8 +64,10 @@ services:
       MOCKSERVER_LOG_LEVEL: DEBUG
       MOCKSERVER_SERVER_PORT: 8026
       MOCKSERVER_INITIALIZATION_JSON_PATH: /config/init.json
+    ports:
+      - "8026:8026"
     volumes:
-      - ../../scripts/mockserver-expections:/config
+      - ../../scripts/mockserver-expectations:/config
 networks:
   server-side: {}
 

@@ -49,12 +49,12 @@ impl AsyncTestContext for AppTestContext {
   }
 
   async fn teardown(self) {
-    drop_database(&self.default_db, &self.state.config.db.database_name)
-      .await
-      .unwrap();
     for j in self.tasks {
       j.abort();
     }
+    drop_database(&self.default_db, &self.state.config.db.database_name)
+      .await
+      .unwrap();
     info!("Teardown done successfully.");
   }
 }

@@ -14,7 +14,7 @@ impl MigrationTrait for Migration {
             username VARCHAR(255) NOT NULL UNIQUE,
             password VARCHAR(255) NOT NULL,
             email VARCHAR(255) NOT NULL UNIQUE,
-            role ROLE_USER NOT NULL,
+            role role_user NOT NULL,
             is_active BOOLEAN NOT NULL,
             is_2fa BOOLEAN NOT NULL,
             create_at TIMESTAMPTZ DEFAULT current_timestamp,

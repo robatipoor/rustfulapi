@@ -5,7 +5,6 @@ use serde::{Deserialize, Serialize};
   Debug,
   PartialEq,
   Eq,
-  strum::EnumString,
   PartialOrd,
   Ord,
   Deserialize,
@@ -19,7 +18,7 @@ use serde::{Deserialize, Serialize};
   Hash,
   DeriveActiveEnum,
 )]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "ROLE_USER")]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "role_user")]
 pub enum RoleUser {
   #[sea_orm(string_value = "Admin")]
   Admin,

@@ -231,7 +231,7 @@ mod tests {
       ClientBuilder,
       email::{EmailClient, EmailClientExt},
     },
-    constant::{CONFIG, TEMPLATE_ENGIN},
+    constant::{CONFIG, TEMPLATE_ENGINE},
     dto::{Email, Template},
   };
 
@@ -255,7 +255,7 @@ mod tests {
       user_id,
       code: code.clone(),
     };
-    let body = TEMPLATE_ENGIN.render(&template).unwrap();
+    let body = TEMPLATE_ENGINE.render(&template).unwrap();
     let mut email: Email = Faker.fake();
     email.body = body;
     let email_client = EmailClient::build_from_config(&CONFIG).unwrap();

@@ -137,10 +137,9 @@ impl Api {
     email: &str,
   ) -> anyhow::Result<(StatusCode, AppResponseResult<ForgetPasswordResponse>)> {
     let resp = HTTP
-      .get_request(&format!(
-        "{}/api/v1/user/password?email={}",
-        self.addr, email
-      ))
+      .get(format!("{}/api/v1/user/password", self.addr))
+      .query(&[("email", email)])
+      .send()
       .await?;
     Ok((resp.status(), resp.json().await?))
   }

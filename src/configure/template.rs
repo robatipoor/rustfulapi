@@ -8,10 +8,10 @@ pub struct TemplateEngine {
 }
 
 impl TemplateEngine {
-  pub fn new(path: &str) -> tera::Result<Self> {
-    Ok(Self {
-      tera: Tera::new(path)?,
-    })
+  pub fn new(path: &str) -> tera::TeraResult<Self> {
+    let mut tera = Tera::new();
+    tera.load_from_glob(path)?;
+    Ok(Self { tera })
   }
 
   pub fn render(&self, template: &Template) -> Result<String, tera::Error> {
@@ -25,7 +25,7 @@ mod tests {
   use fake::{Fake, Faker};
   use uuid::Uuid;
 
-  use crate::{constant::TEMPLATE_ENGIN, dto::Template};
+  use crate::{constant::TEMPLATE_ENGINE, dto::Template};
 
   #[test]
   fn template_engin_test() {
@@ -37,7 +37,7 @@ mod tests {
       user_id,
       code: code.clone(),
     };
-    let content = TEMPLATE_ENGIN.render(&template).unwrap();
+    let content = TEMPLATE_ENGINE.render(&template).unwrap();
     assert!(content.contains(&username));
     assert!(content.contains(&code));
     assert!(content.contains(&user_id.to_string()));

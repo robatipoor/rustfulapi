@@ -1,14 +1,13 @@
 use argon2::{
   Argon2,
-  password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString, rand_core::OsRng},
+  password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
 };
 
 pub fn argon_hash(content: impl AsRef<str>) -> Result<String, argon2::password_hash::Error> {
-  let salt = SaltString::generate(&mut OsRng);
   let argon = Argon2::default();
   Ok(
     argon
-      .hash_password(content.as_ref().as_bytes(), &salt)?
+      .hash_password(content.as_ref().as_bytes())?
       .to_string(),
   )
 }

@@ -9,17 +9,14 @@ use crate::{
 };
 
 pub const CODE_LEN: usize = 5;
-pub const CLIENT_TIMEOUT: Duration = Duration::from_secs(120);
 pub const EXPIRE_SESSION_CODE_SECS: Duration = Duration::from_secs(2000);
 pub const EXPIRE_INVITATION_CODE_SECS: Duration = Duration::from_secs(86000);
-pub const EXPIRE_BLOCKED_EMAIL_SECS: Duration = Duration::from_secs(100);
 pub const EXPIRE_FORGET_PASS_CODE_SECS: Duration = Duration::from_secs(100);
 pub const EXPIRE_TWO_FACTOR_CODE_SECS: Duration = Duration::from_secs(200);
 pub const EXPIRE_BEARER_TOKEN_SECS: Duration = Duration::from_secs(600);
 pub const EXPIRE_REFRESH_TOKEN_SECS: Duration = Duration::from_secs(3600);
 pub const QUEUE_EMPTY_DELAY_SECS: Duration = Duration::from_secs(60);
-pub const COMPLETE_TASK_DELAY_SECS: Duration = Duration::from_secs(10);
-pub const CHECK_EMAIL_MESSAGE: &str = "Please check you email.";
+pub const CHECK_EMAIL_MESSAGE: &str = "Please check your email.";
 pub const AUTHORIZATION: &str = "Authorization";
 pub const BEARER: &str = "Bearer";
 pub const APP_DOMAIN: &str = "rustfulapi.com";
@@ -55,7 +52,7 @@ pub static ACCESS_TOKEN_DECODE_KEY: LazyLock<DecodingKey> = LazyLock::new(|| {
   DecodingKey::from_rsa_pem(key.as_bytes()).unwrap()
 });
 pub static API_DOC: LazyLock<utoipa::openapi::OpenApi> = LazyLock::new(ApiDoc::openapi);
-pub static TEMPLATE_ENGIN: LazyLock<TemplateEngine> = LazyLock::new(|| {
+pub static TEMPLATE_ENGINE: LazyLock<TemplateEngine> = LazyLock::new(|| {
   let path = get_static_dir()
     .unwrap()
     .join("template/**/*")

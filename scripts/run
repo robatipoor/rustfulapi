@@ -1,7 +1,17 @@
 #!/usr/bin/env bash
+set -euo pipefail
 
-SCRIPT_DIR="$(dirname "$0")"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-$SCRIPT_DIR/migration up
+DATABASE="postgres"
+DB_USER="${DATABASE_USER:=username}"
+DB_PASSWORD="${DATABASE_PASSWORD:=password}"
+DB_NAME="${DATABASE_NAME:=database_name}"
+DB_PORT="${DATABASE_PORT:=5432}"
+DATABASE_URL="${DATABASE}://${DB_USER}:${DB_PASSWORD}@localhost:${DB_PORT}/${DB_NAME}"
 
-$SCRIPT_DIR/app
+cd "$PROJECT_ROOT"
+export APP_PROFILE="${APP_PROFILE:-dev}"
+cargo run --bin migration -- up -u "$DATABASE_URL"
+exec cargo run --bin app

@@ -73,7 +73,7 @@ pub async fn test_success_2fa_login(ctx: &mut AppTestContext) {
       assert!(status.is_success());
       match resp {
         LoginResponse::Code { message, .. } => {
-          assert_eq!(message, "Please check you email.");
+          assert_eq!(message, "Please check your email.");
           let (code, user_id) = ctx
             .mail
             .get_code_and_id_from_email(&req.email)

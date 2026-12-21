@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 
 use chrono::Utc;
+use fake::Fake;
 use fake::faker::internet::en::FreeEmail;
-use fake::{Fake, Faker};
 use rustfulapi::{entity, util};
 use rustfulapi::{entity::role::RoleUser, error::AppResult};
 use sea_orm::{ActiveModelTrait, DatabaseConnection, Iterable, Set};
@@ -19,11 +19,11 @@ impl TestUser {
   pub async fn create_users(db: &DatabaseConnection) -> AppResult<HashMap<RoleUser, TestUser>> {
     let mut users = HashMap::<RoleUser, TestUser>::new();
     for role in RoleUser::iter() {
-      let password: String = Faker.fake();
+      let password = util::random::generate_random_string(16);
       let user = entity::user::ActiveModel {
         password: Set(util::password::hash(password.clone()).await?),
         id: Set(Uuid::new_v4()),
-        username: Set(Faker.fake::<String>()),
+        username: Set(util::random::generate_random_string(12)),
         email: Set(FreeEmail().fake::<String>()),
         role: Set(role),
         is_active: Set(true),

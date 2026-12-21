@@ -40,28 +40,24 @@ use crate::util::claim::UserClaims;
             RegisterRequest,
             RegisterResponse,
             ActiveRequest,
-            ActiveRequest,
             LoginRequest,
+            Login2faRequest,
             LoginResponse,
-            LoginRequest,
-            AppResponseError,
-            // AppError,
-            MessageResponse,
+            RefreshTokenRequest,
             TokenInfoRequest,
-            UserClaims,
-            ForgetPasswordResponse,
-            SetPasswordRequest,
-            RegisterResponse,
             TokenResponse,
-            ProfileResponse,
+            SetPasswordRequest,
             UpdateProfileRequest,
-            Direction,
+            ForgetPasswordResponse,
+            ProfileResponse,
+            MessageResponse,
             ServiceStatusResponse,
             GetUserResponse,
             GetUserListResponse,
-            RefreshTokenRequest,
-            MessageResponse,
+            UserClaims,
+            Direction,
             RoleUser,
+            AppResponseError,
         )
     ),
     tags(
@@ -78,10 +74,11 @@ struct SecurityAddon;
 
 impl Modify for SecurityAddon {
   fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
-    let components = openapi.components.as_mut().unwrap();
-    components.add_security_scheme(
-      "jwt",
-      SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
-    )
+    if let Some(components) = openapi.components.as_mut() {
+      components.add_security_scheme(
+        "jwt",
+        SecurityScheme::Http(Http::new(HttpAuthScheme::Bearer)),
+      );
+    }
   }
 }

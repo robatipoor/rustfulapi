@@ -9,19 +9,19 @@ impl MigrationTrait for Migration {
     let db = manager.get_connection();
     let tx = db.begin().await?;
     tx.execute_unprepared(
-      r#"CREATE TYPE MESSAGE_KIND AS ENUM ('ActiveCode', 'LoginCode', 'ForgetPasswordCode')"#,
+      r#"CREATE TYPE message_kind AS ENUM ('ActiveCode', 'LoginCode', 'ForgetPasswordCode')"#,
     )
     .await?;
     tx.execute_unprepared(
-      r#"CREATE TYPE MESSAGE_STATUS AS ENUM ('Pending', 'Sending', 'Success', 'Failed')"#,
+      r#"CREATE TYPE message_status AS ENUM ('Pending', 'Sending', 'Success', 'Failed')"#,
     )
     .await?;
     tx.execute_unprepared(
       r#"CREATE TABLE message (
             id UUID NOT NULL PRIMARY KEY,
-            kind MESSAGE_KIND NOT NULL,
+            kind message_kind NOT NULL,
             content TEXT NOT NULL,
-            status MESSAGE_STATUS NOT NULL,
+            status message_status NOT NULL,
             user_id UUID NOT NULL,
             create_at TIMESTAMPTZ DEFAULT current_timestamp,
             update_at TIMESTAMPTZ DEFAULT current_timestamp,
@@ -41,9 +41,9 @@ impl MigrationTrait for Migration {
       .await?;
     tx.execute_unprepared("DROP TABLE IF EXISTS message")
       .await?;
-    tx.execute_unprepared("DROP TYPE IF EXISTS MESSAGE_KIND")
+    tx.execute_unprepared("DROP TYPE IF EXISTS message_kind")
       .await?;
-    tx.execute_unprepared("DROP TYPE IF EXISTS MESSAGE_STATUS")
+    tx.execute_unprepared("DROP TYPE IF EXISTS message_status")
       .await?;
     tx.commit().await?;
     Ok(())

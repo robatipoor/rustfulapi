@@ -41,7 +41,6 @@ pub struct RedisTestContext {
 impl AsyncTestContext for RedisTestContext {
   async fn setup() -> Self {
     info!("setup redis config for the test");
-    // let database_name = util::string::generate_random_string_with_prefix("test_db");
     let redis = RedisClient::build_from_config(&CONFIG).unwrap();
     Self {
       config: CONFIG.redis.clone(),
@@ -50,7 +49,7 @@ impl AsyncTestContext for RedisTestContext {
   }
 
   async fn teardown(self) {
-    // TODO drop db
+    info!("teardown redis test context");
   }
 }
 
@@ -64,16 +63,15 @@ impl RedisClientExt for Client {
 
   async fn set(&self, key: &str, value: &str, expire: Duration) -> Result<(), RedisError> {
     let mut conn = self.get_multiplexed_async_connection().await?;
+    // SET with EX is atomic, unlike separate SET and EXPIRE commands.
     let msg: String = redis::cmd("SET")
-      .arg(&[key, value])
+      .arg(key)
+      .arg(value)
+      .arg("EX")
+      .arg(expire.as_secs().max(1))
       .query_async(&mut conn)
       .await?;
-    info!("set key redis: {msg}");
-    let msg: i32 = redis::cmd("EXPIRE")
-      .arg(&[key, &expire.as_secs().to_string()])
-      .query_async(&mut conn)
-      .await?;
-    info!("set expire time redis: {msg}");
+    info!("set redis key: {key}, response: {msg}");
     Ok(())
   }
 
@@ -87,20 +85,20 @@ impl RedisClientExt for Client {
   async fn get(&self, key: &str) -> Result<Option<String>, RedisError> {
     let mut conn = self.get_multiplexed_async_connection().await?;
     let value: Option<String> = redis::cmd("GET").arg(key).query_async(&mut conn).await?;
-    info!("get value: {key}");
+    info!("get redis key: {key}");
     Ok(value)
   }
 
   async fn del(&self, key: &str) -> Result<bool, RedisError> {
     let mut conn = self.get_multiplexed_async_connection().await?;
     let value: i32 = redis::cmd("DEL").arg(key).query_async(&mut conn).await?;
-    info!("delete value: {key}");
+    info!("delete redis key: {key}");
     Ok(value == 1)
   }
   async fn ttl(&self, key: &str) -> Result<i64, RedisError> {
     let mut conn = self.get_multiplexed_async_connection().await?;
     let value: i64 = redis::cmd("TTL").arg(key).query_async(&mut conn).await?;
-    info!("get TTL value: {key}");
+    info!("get TTL for redis key: {key}");
     Ok(value)
   }
 }

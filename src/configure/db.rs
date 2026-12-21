@@ -28,6 +28,26 @@ impl DatabaseConfig {
     port: u16,
     database_name: &str,
   ) -> String {
-    format!("postgres://{username}:{password}@{host}:{port}/{database_name}")
+    let mut url = url::Url::parse("postgres://localhost").expect("valid postgres base url");
+    let _ = url.set_username(username);
+    let _ = url.set_password((!password.is_empty()).then_some(password));
+    let _ = url.set_host(Some(host));
+    let _ = url.set_port(Some(port));
+    url.set_path(&format!("/{database_name}"));
+    url.to_string()
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::DatabaseConfig;
+
+  #[test]
+  fn test_create_url_encodes_credentials() {
+    let url = DatabaseConfig::create_url("user@example.com", "p@ss:word", "localhost", 5432, "db");
+    assert_eq!(
+      url,
+      "postgres://user%40example.com:p%40ss%3Aword@localhost:5432/db"
+    );
   }
 }

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+set -euo pipefail
 ./scripts/init_db.sh
 ./scripts/init_redis.sh
 ./scripts/init_mailhog.sh

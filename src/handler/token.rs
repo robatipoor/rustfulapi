@@ -12,21 +12,23 @@ use crate::{dto::*, service};
 #[utoipa::path(
     post,
     path = "/api/v1/token/refresh",
+    request_body = RefreshTokenRequest,
     responses(
-        (status = 200, description = "Success get new access token and refresh token", body = [TokenResponse]),
-        (status = 400, description = "Invalid data input", body = [AppResponseError]),
-        (status = 401, description = "Unauthorized user", body = [AppResponseError]),
-        (status = 500, description = "Internal server error", body = [AppResponseError])
+        (status = 200, description = "Success get new access token and refresh token", body = TokenResponse),
+        (status = 400, description = "Invalid data input", body = AppResponseError),
+        (status = 401, description = "Unauthorized user", body = AppResponseError),
+        (status = 500, description = "Internal server error", body = AppResponseError)
     ),
 )]
 pub async fn refresh(
   State(state): State<AppState>,
   Json(req): Json<RefreshTokenRequest>,
 ) -> AppResult<Json<TokenResponse>> {
-  info!("Refresh token with request: {req:?}.");
+  req.validate()?;
+  info!("Refresh token requested.");
   match service::token::refresh(&state, req).await {
     Ok(resp) => {
-      info!("Success refresh token user response: {resp:?}.");
+      info!("Token refreshed successfully.");
       Ok(Json(resp))
     }
     Err(e) => {
@@ -42,10 +44,10 @@ pub async fn refresh(
     path = "/api/v1/token/info",
     request_body = TokenInfoRequest,
     responses(
-        (status = 200, description = "Success get token information", body = [UserClaims]),
-        (status = 400, description = "Invalid token", body = [AppResponseError]),
-        (status = 401, description = "Unauthorized user", body = [AppResponseError]),
-        (status = 500, description = "Internal server error", body = [AppResponseError])
+        (status = 200, description = "Success get token information", body = UserClaims),
+        (status = 400, description = "Invalid token", body = AppResponseError),
+        (status = 401, description = "Unauthorized user", body = AppResponseError),
+        (status = 500, description = "Internal server error", body = AppResponseError)
     ),
     security(("jwt" = []))
 )]
@@ -58,7 +60,7 @@ pub async fn info(
   info!("Get token information by user_id: {}.", user.uid);
   match service::token::info(&state, user, req).await {
     Ok(resp) => {
-      info!("Success get token information response: {resp:?}.");
+      info!("Token information fetched successfully.");
       Ok(Json(resp))
     }
     Err(e) => {

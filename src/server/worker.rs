@@ -1,8 +1,9 @@
-use tracing::info;
+use std::time::Duration;
+use tracing::{debug, error, info, warn};
 
 use crate::{
   client::email::EmailClientExt,
-  constant::{APP_EMAIL_ADDR, TEMPLATE_ENGIN},
+  constant::{APP_EMAIL_ADDR, QUEUE_EMPTY_DELAY_SECS, TEMPLATE_ENGINE},
   continue_if_fail,
   dto::{Email, Template},
   entity::{self, message::MessageStatus},
@@ -24,37 +25,57 @@ impl MessengerTask {
   pub async fn run(self) -> AppResult {
     info!("The messenger task has started.");
     loop {
-      let messages = match repo::message::get_list(&self.state.db, 5, 10).await {
+      let messages = match repo::message::get_list(
+        &self.state.db,
+        5,
+        self.state.config.worker.failed_task_delay as i64,
+        10,
+      )
+      .await
+      {
         Ok(msg) => msg,
         Err(err) => {
-          tracing::error!("Fetching the list of messages failed: {err}");
-          tokio::time::sleep(std::time::Duration::from_secs(10)).await;
+          error!("Fetching the list of messages failed: {err}");
+          tokio::time::sleep(Duration::from_secs(10)).await;
           continue;
         }
       };
       if messages.is_empty() {
         tokio::select! {
-          _ = tokio::time::sleep(std::time::Duration::from_secs(120)) => {
-            tracing::info!("The messenger task has awakened.");
+          _ = tokio::time::sleep(QUEUE_EMPTY_DELAY_SECS) => {
+            debug!("The messenger task woke up after the queue empty delay.");
           },
           _ = self.state.messenger_notify.notified() => {
-            tracing::error!("The messenger task has been notified.");
+            debug!("The messenger task was notified of new messages.");
           },
         }
         continue;
       }
       for message in messages {
         let user = match repo::user::find_by_id(&*self.state.db, message.user_id).await {
-          Ok(user) => user.unwrap(),
+          Ok(Some(user)) => user,
+          Ok(None) => {
+            error!("User not found for message id: {}.", message.id);
+            continue_if_fail!(
+              repo::message::update_status(&self.state.db, message, MessageStatus::Failed).await
+            );
+            continue;
+          }
           Err(err) => {
-            tracing::error!("Fetching the list of users failed: {err}.");
+            error!(
+              "Fetching the user for message id {} failed: {err}.",
+              message.id
+            );
             continue;
           }
         };
         let message_content = match render_template(&message, &user) {
           Ok(m) => m,
           Err(err) => {
-            tracing::error!("Rendering the message failed: {err}.");
+            error!("Rendering the message failed: {err}.");
+            continue_if_fail!(
+              repo::message::update_status(&self.state.db, message, MessageStatus::Failed).await
+            );
             continue;
           }
         };
@@ -67,7 +88,7 @@ impl MessengerTask {
         let status = match self.state.email.send_email(&email).await {
           Ok(_) => MessageStatus::Success,
           Err(err) => {
-            tracing::error!("Sending the email failed: {err}.");
+            warn!("Sending the email failed: {err}.");
             MessageStatus::Failed
           }
         };
@@ -98,7 +119,7 @@ pub fn render_template(
       code: message.content.clone(),
     },
   };
-  Ok(TEMPLATE_ENGIN.render(&template)?)
+  Ok(TEMPLATE_ENGINE.render(&template)?)
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+use garde::Validate;
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::transport::smtp::client::Tls;
 use lettre::{AsyncSmtpTransport, Tokio1Executor};
@@ -33,6 +34,7 @@ impl ClientBuilder for EmailClient {
 
 impl EmailClientExt for EmailClient {
   async fn send_email(&self, email: &Email) -> AppResult {
+    email.validate()?;
     let resp = self.send(Message::try_from(email)?).await?;
     info!("Sent email successfully code: {:?}.", resp.code());
     Ok(())

@@ -212,13 +212,13 @@ impl AppError {
         "INVALID_SESSION_ERROR".to_string(),
         None,
         vec![],
-        StatusCode::BAD_REQUEST,
+        StatusCode::UNAUTHORIZED,
       ),
       ConflictError(_err) => (
         "CONFLICT_ERROR".to_string(),
         None,
         vec![],
-        StatusCode::INTERNAL_SERVER_ERROR,
+        StatusCode::CONFLICT,
       ),
       UserNotActiveError(_err) => (
         "USER_NOT_ACTIVE_ERROR".to_string(),
@@ -311,7 +311,7 @@ impl AppError {
         "TYPE_HEADER_ERROR".to_string(),
         None,
         vec![],
-        StatusCode::INTERNAL_SERVER_ERROR,
+        StatusCode::UNAUTHORIZED,
       ),
     };
 
@@ -361,7 +361,6 @@ pub struct Resource {
 
 impl std::fmt::Display for Resource {
   fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-    // TODO
     self.resource_type.fmt(f)
   }
 }

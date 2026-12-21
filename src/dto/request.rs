@@ -33,11 +33,15 @@ impl RegisterRequest {
   }
 }
 
-#[derive(Debug, Deserialize, Serialize, Dummy, ToSchema, IntoParams, Clone)]
+#[derive(Debug, Deserialize, Serialize, Dummy, Validate, ToSchema, IntoParams, Clone)]
 pub struct PageQueryParam {
+  #[garde(range(min = 0))]
   pub page_num: u64,
+  #[garde(range(min = 1, max = 100))]
   pub page_size: u64,
+  #[garde(skip)]
   pub sort_by: Option<String>,
+  #[garde(skip)]
   pub sort_direction: Option<Direction>,
 }
 
@@ -60,7 +64,6 @@ pub enum Direction {
   ASC,
 }
 
-// TODO #![feature(unboxed_closures)] unstable
 impl Direction {
   pub fn as_closure<T>(&self) -> impl Fn((T, T)) -> bool
   where
@@ -82,7 +85,6 @@ pub struct ActiveRequest {
 }
 
 #[derive(Debug, Deserialize, Serialize, Dummy, ToSchema, Validate)]
-#[serde(tag = "type")]
 pub struct LoginRequest {
   #[dummy(faker = "SafeEmail()")]
   #[garde(email)]
@@ -132,15 +134,13 @@ pub struct SetPasswordRequest {
 #[derive(Debug, Deserialize, Serialize, ToSchema, Validate, Dummy, Default)]
 pub struct UpdateProfileRequest {
   #[dummy(faker = "Username()")]
-  #[garde(skip)]
+  #[garde(ascii, length(min = 3, max = 25))]
   pub username: Option<String>,
   #[dummy(faker = "Password(8..100)")]
   #[garde(length(min = 8))]
   pub password: Option<String>,
   #[garde(skip)]
   pub is_2fa: Option<bool>,
-  #[garde(skip)]
-  pub is_private: Option<bool>,
 }
 
 #[cfg(test)]

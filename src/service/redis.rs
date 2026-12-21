@@ -79,7 +79,7 @@ pub async fn set<K>(client: &RedisClient, (key, value): (&K, &K::Value)) -> AppR
 where
   K: RedisKey,
 {
-  info!("Set value to redis key :{key:?} value :{value:?}");
+  info!("Set value in redis for key: {key}.");
   let value = serde_json::to_string(value)?;
   client.set(&key.to_string(), &value, K::EXPIRE_TIME).await?;
   Ok(())
@@ -103,8 +103,8 @@ pub async fn del(client: &RedisClient, key: &impl RedisKey) -> Result<bool, redi
   client.del(&key.to_string()).await
 }
 
-pub async fn get_tll(client: &RedisClient, key: &impl RedisKey) -> Result<i64, redis::RedisError> {
-  info!("Get ttl key in redis :{key:?}");
+pub async fn get_ttl(client: &RedisClient, key: &impl RedisKey) -> Result<i64, redis::RedisError> {
+  info!("Get ttl for redis key: {key}.");
   client.ttl(&key.to_string()).await
 }
 

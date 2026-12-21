@@ -46,7 +46,6 @@ impl ActiveModelBehavior for ActiveModel {}
   Debug,
   PartialEq,
   Eq,
-  strum::EnumString,
   PartialOrd,
   Ord,
   Deserialize,
@@ -59,7 +58,7 @@ impl ActiveModelBehavior for ActiveModel {}
   Hash,
   DeriveActiveEnum,
 )]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "MESSAGE_KIND")]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "message_kind")]
 pub enum MessageKind {
   #[sea_orm(string_value = "ActiveCode")]
   ActiveCode,
@@ -73,7 +72,6 @@ pub enum MessageKind {
   Debug,
   PartialEq,
   Eq,
-  strum::EnumString,
   PartialOrd,
   Ord,
   Deserialize,
@@ -86,7 +84,7 @@ pub enum MessageKind {
   Hash,
   DeriveActiveEnum,
 )]
-#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "MESSAGE_STATUS")]
+#[sea_orm(rs_type = "String", db_type = "Enum", enum_name = "message_status")]
 pub enum MessageStatus {
   #[sea_orm(string_value = "Pending")]
   Pending,
