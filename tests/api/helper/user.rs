@@ -1,8 +1,6 @@
 use std::collections::HashMap;
 
 use chrono::Utc;
-use fake::Fake;
-use fake::faker::internet::en::FreeEmail;
 use rustfulapi::{entity, util};
 use rustfulapi::{entity::role::RoleUser, error::AppResult};
 use sea_orm::{ActiveModelTrait, DatabaseConnection, Iterable, Set};
@@ -24,7 +22,10 @@ impl TestUser {
         password: Set(util::password::hash(password.clone()).await?),
         id: Set(Uuid::new_v4()),
         username: Set(util::random::generate_random_string(12)),
-        email: Set(FreeEmail().fake::<String>()),
+        email: Set(format!(
+          "{}@example.com",
+          util::random::generate_random_string(16).to_lowercase()
+        )),
         role: Set(role),
         is_active: Set(true),
         is_2fa: Set(false),

@@ -233,11 +233,23 @@ mod tests {
     },
     constant::{CONFIG, TEMPLATE_ENGINE},
     dto::{Email, Template},
+    util,
   };
+
+  fn fake_email() -> Email {
+    let mut email: Email = Faker.fake();
+    let address = format!(
+      "test_{}@example.com",
+      util::random::generate_random_string(16).to_lowercase()
+    );
+    email.from = address.clone();
+    email.to = address;
+    email
+  }
 
   #[tokio::test]
   async fn test_success_mail_search() {
-    let email: Email = Faker.fake();
+    let email = fake_email();
     let email_client = EmailClient::build_from_config(&CONFIG).unwrap();
     email_client.send_email(&email).await.unwrap();
     let mailer = MailHogClient::new(&CONFIG.email);
@@ -256,7 +268,7 @@ mod tests {
       code: code.clone(),
     };
     let body = TEMPLATE_ENGINE.render(&template).unwrap();
-    let mut email: Email = Faker.fake();
+    let mut email = fake_email();
     email.body = body;
     let email_client = EmailClient::build_from_config(&CONFIG).unwrap();
     email_client.send_email(&email).await.unwrap();
@@ -268,7 +280,7 @@ mod tests {
 
   #[tokio::test]
   async fn test_success_mail_get() {
-    let email: Email = Faker.fake();
+    let email = fake_email();
     let email_client = EmailClient::build_from_config(&CONFIG).unwrap();
     email_client.send_email(&email).await.unwrap();
     tokio::time::sleep(std::time::Duration::from_secs(1)).await;
@@ -280,7 +292,7 @@ mod tests {
 
   #[tokio::test]
   async fn test_success_mail_delete() {
-    let email: Email = Faker.fake();
+    let email = fake_email();
     let email_client = EmailClient::build_from_config(&CONFIG).unwrap();
     email_client.send_email(&email).await.unwrap();
     let mailer = MailHogClient::new(&CONFIG.email);
